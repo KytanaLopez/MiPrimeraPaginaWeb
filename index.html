@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Laboratorio del Código 4.0 (Offline)</title>
+<style>
+  :root{
+    --bg:#061018; --panel:#071428; --accent:#00f0e0; --muted:#7fd6cf;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: radial-gradient(circle at 10% 10%, #08202b 0%, #041018 40%, #00080a 100%);
+    color: #dffafa;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+  }
+
+  header{
+    padding:14px 20px;
+    border-bottom:1px solid rgba(0,255,240,0.08);
+    display:flex;
+    gap:20px;
+    align-items:center;
+    background:linear-gradient(180deg, rgba(0,0,0,0.12), transparent);
+  }
+  header h1{margin:0;font-size:1.1rem;letter-spacing:1px;color:var(--accent)}
+  .toolbar{margin-left:auto; display:flex; gap:8px; align-items:center;}
+  .btn{background:transparent;border:1px solid rgba(0,255,240,0.12); color:var(--accent); padding:8px 12px;border-radius:8px; cursor:pointer}
+  .btn:hover{background:rgba(0,255,240,0.06)}
+
+  main{flex:1; display:grid; grid-template-columns:300px 1fr; gap:18px; padding:18px;}
+  .sidebar{
+    background:linear-gradient(180deg, rgba(0,0,0,0.12), rgba(0,0,0,0.06));
+    border:1px solid rgba(0,255,240,0.06);
+    padding:14px; border-radius:12px;
+    display:flex; flex-direction:column; gap:12px;
+  }
+  .mission{
+    display:flex; gap:8px; align-items:center; padding:10px; border-radius:8px; cursor:pointer;
+    border:1px solid rgba(255,255,255,0.02);
+  }
+  .mission.active{ background: linear-gradient(90deg, rgba(0,240,224,0.04), transparent); border-color:rgba(0,255,240,0.12)}
+  .mission h3{margin:0;font-size:0.95rem;color:var(--accent)}
+  .progress{height:10px;background:rgba(255,255,255,0.04);border-radius:999px;overflow:hidden}
+  .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#7fffdc); width:0%; transition:width 600ms ease}
+
+  .content{display:flex; flex-direction:column; gap:12px;}
+  .card{
+    background:linear-gradient(180deg, rgba(0,0,0,0.15), rgba(0,0,0,0.06));
+    border:1px solid rgba(0,255,240,0.04);
+    padding:14px; border-radius:12px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+  }
+
+  .editor {
+    display:grid; grid-template-columns: 1fr 380px; gap:12px;
+  }
+
+  textarea{
+    width:100%; min-height:300px; resize:vertical;
+    background: #031018; color:#baffee; border:1px solid rgba(0,255,240,0.06);
+    padding:12px; border-radius:8px; font-family: 'Courier New', monospace; font-size:13px;
+  }
+
+  .frame {
+    border-radius:8px; overflow:hidden; border:2px solid rgba(0,255,240,0.06); height:300px;
+  }
+  iframe{width:100%;height:100%;border:0;background:#fff;}
+
+  .controls{display:flex; gap:8px; margin-top:8px;}
+  .small{padding:8px 10px;font-size:13px}
+
+  .neon-title{
+    font-size:1.2rem; color:var(--accent); text-shadow:0 0 18px rgba(0,255,240,0.12)
+  }
+
+  /* simple animations */
+  .pulse { animation:pulse 2s infinite; }
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(0,255,240,0.06)}50%{box-shadow:0 0 40px 8px rgba(0,255,240,0.03)}100%{box-shadow:0}}
+  .spark { position:relative; overflow:hidden }
+  .spark:after { content:''; position:absolute; left:-40%; top:-20%; width:40%; height:40%; background:linear-gradient(120deg, rgba(255,255,255,0.06), rgba(255,255,255,0)); transform:rotate(25deg); animation:sweep 3.2s linear infinite }
+  @keyframes sweep{0%{left:-60%}100%{left:100%}}
+
+  footer{padding:12px 18px; text-align:center; border-top:1px solid rgba(255,255,255,0.02); font-size:13px; color:var(--muted)}
+  .badge{background:rgba(0,255,240,0.06); border:1px solid rgba(0,255,240,0.08); color:var(--accent); padding:6px 8px; border-radius:999px; font-size:12px}
+
+  /* responsive */
+  @media (max-width:900px){
+    main{grid-template-columns:1fr; padding:12px}
+    .editor{grid-template-columns:1fr}
+    textarea{min-height:200px}
+    .frame{height:220px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🧪 Laboratorio del Código 4.0 — Offline</h1>
+    <div style="font-size:12px;color:#9feee7">Versión educativa — con sonido WebAudio, animaciones y guardado automático</div>
+  </div>
+
+  <div class="toolbar">
+    <div id="saveBadge" class="badge">Progreso: 0%</div>
+    <button class="btn" id="btnReset">Reiniciar progreso</button>
+    <button class="btn" id="btnHelp">Ayuda</button>
+  </div>
+</header>
+
+<main>
+  <aside class="sidebar">
+    <div>
+      <div class="mission active" data-id="intro" onclick="selectMission('intro')">
+        <div>
+          <h3>📡 Inicio — Intro</h3>
+          <div style="font-size:13px;color:var(--muted)">Mensaje del Profesor Byte</div>
+        </div>
+      </div>
+
+      <div class="mission" data-id="html" onclick="selectMission('html')">
+        <div>
+          <h3>1️⃣ HTML — Estructura</h3>
+          <div style="font-size:13px;color:var(--muted)">Escribe tu primera página</div>
+        </div>
+      </div>
+
+      <div class="mission" data-id="css" onclick="selectMission('css')">
+        <div>
+          <h3>2️⃣ CSS — Estilo</h3>
+          <div style="font-size:13px;color:var(--muted)">Dale color y tipo</div>
+        </div>
+      </div>
+
+      <div class="mission" data-id="js" onclick="selectMission('js')">
+        <div>
+          <h3>3️⃣ JS — Interacción</h3>
+          <div style="font-size:13px;color:var(--muted)">Haz que responda</div>
+        </div>
+      </div>
+
+      <div class="mission" data-id="final" onclick="selectMission('final')">
+        <div>
+          <h3>🏁 Final — Portal activado</h3>
+          <div style="font-size:13px;color:var(--muted)">Combina todo</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:auto">
+      <div style="font-size:13px;color:var(--muted);margin-bottom:8px">Progreso de la clase</div>
+      <div class="progress"><i id="progressBar" style="display:block;width:0%"></i></div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn small" onclick="playTone('click')">Probar sonido</button>
+        <button class="btn small" onclick="exportAll()">Exportar código</button>
+      </div>
+    </div>
+  </aside>
+
+  <section class="content">
+    <!-- Intro Card -->
+    <div id="card-intro" class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="neon-title">Mensaje recibido</div>
+          <div style="color:var(--muted);margin-top:6px">
+            <i>"Aprendiz, soy el Profesor Byte. Hoy crearás una página web. Sigue las misiones: HTML → CSS → JS. Guarda tu progreso automáticamente."</i>
+          </div>
+        </div>
+        <div style="text-align:right">
+          <div class="badge" id="achievementIntro">✔️ Intro</div>
+        </div>
+      </div>
+      <div style="margin-top:12px;color:#c8f8f4">
+        Usa los paneles a la derecha para editar código, ejecutar y ver resultados. Todo se guarda en este navegador (localStorage).
+      </div>
+    </div>
+
+    <!-- Editor / Runner -->
+    <div class="card spark">
+      <div style="display:flex;gap:12px;align-items:flex-start;flex-direction:column;">
+        <div style="display:flex;justify-content:space-between;align-items:center;width:100%">
+          <div style="font-weight:700">Editor interactivo — (offline)</div>
+          <div style="font-size:13px;color:var(--muted)">Guardado automático: <span id="autoSaveStatus">—</span></div>
+        </div>
+
+        <div class="editor">
+          <div>
+            <div style="margin-bottom:6px;font-weight:600;color:var(--muted)">HTML</div>
+            <textarea id="htmlArea"></textarea>
+            <div class="controls">
+              <button class="btn" onclick="run('outputHtml')">▶ Ejecutar HTML</button>
+              <button class="btn" onclick="markDone('html')">✅ Marcar completado</button>
+              <!-- <button class="btn" onclick="clearArea('htmlArea')">🧹 Limpiar</button> -->
+            </div>
+          </div>
+
+          <div>
+            <div style="margin-bottom:6px;font-weight:600;color:var(--muted)">Vista previa</div>
+            <div class="frame"><iframe id="outputHtml"></iframe></div>
+          </div>
+        </div>
+
+        <hr style="width:100%;border:none;border-top:1px dashed rgba(255,255,255,0.03)">
+
+        <div class="editor">
+          <div>
+            <div style="margin-bottom:6px;font-weight:600;color:var(--muted)">CSS</div>
+            <textarea id="cssArea"></textarea>
+            <div class="controls">
+              <button class="btn" onclick="applyCSS()">▶ Aplicar CSS</button>
+              <button class="btn" onclick="markDone('css')">✅ Marcar completado</button>
+              <!-- <button class="btn" onclick="clearArea('cssArea')">🧹 Limpiar</button> -->
+            </div>
+          </div>
+
+          <div>
+            <div style="margin-bottom:6px;font-weight:600;color:var(--muted)">Vista previa</div>
+            <div class="frame"><iframe id="outputCss"></iframe></div>
+          </div>
+        </div>
+
+        <hr style="width:100%;border:none;border-top:1px dashed rgba(255,255,255,0.03)">
+
+        <div class="editor">
+          <div>
+            <div style="margin-bottom:6px;font-weight:600;color:var(--muted)">JavaScript</div>
+            <textarea id="jsArea"></textarea>
+            <div class="controls">
+              <button class="btn" onclick="runJS()">▶ Ejecutar JS</button>
+              <button class="btn" onclick="markDone('js')">✅ Marcar completado</button>
+              <!-- <button class="btn" onclick="clearArea('jsArea')">🧹 Limpiar</button> -->
+            </div>
+          </div>
+
+          <div>
+            <div style="margin-bottom:6px;font-weight:600;color:var(--muted)">Vista previa</div>
+            <div class="frame"><iframe id="outputJs"></iframe></div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
+          <button class="btn" onclick="combineAndRun()">🔗 Combinar y ejecutar (Portal)</button>
+          <button class="btn" onclick="markDone('final')">🏁 Portal: marcar completado</button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Achievements / Logs -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="font-weight:700">Registro de la clase</div>
+        <div style="font-size:13px;color:var(--muted)">Log local</div>
+      </div>
+
+      <div id="log" style="margin-top:10px; max-height:160px; overflow:auto; font-family:monospace; font-size:13px; color:#c8f8f4"></div>
+
+    </div>
+
+  </section>
+</main>
+
+<footer>
+  Laboratorio del Código 4.0 — Funcionamiento 100% offline • Progreso guardado en este equipo
+</footer>
+
+<!-- WebAudio + App logic -->
+<script>
+/* ---------- Sound: WebAudio simple tones for feedback (offline) ---------- */
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playTone(type='click'){
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.connect(g); g.connect(audioCtx.destination);
+  g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.02, audioCtx.currentTime + 0.02);
+
+  if(type==='click'){ o.frequency.value = 880; o.type='sine'; }
+  else if(type==='ok'){ o.frequency.value = 660; o.type='triangle'; }
+  else if(type==='error'){ o.frequency.value = 220; o.type='sawtooth'; }
+  else { o.frequency.value = 440; o.type='sine'; }
+
+  o.start();
+  setTimeout(()=> {
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.08);
+    setTimeout(()=> o.stop(),120);
+  }, 120);
+}
+
+/* ---------- Storage keys and initial content ---------- */
+const STORAGE_KEY = 'labCodigo4_state_v1';
+const defaultState = {
+  html: `<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Mi página - Laboratorio</title>
+  </head>
+  <body>
+    <h1>Hola, mundo — Soy aprendiz</h1>
+    <p>Modifica este mensaje y hazlo tuyo.</p>
+  </body>
+</html>`,
+  css: `body { background: #f0f8ff; color: #023047; font-family: Arial, sans-serif; text-align:center; }`,
+  js: `function saludar(){ alert('¡Bienvenido al Laboratorio del Código!'); }`,
+  done: { intro:false, html:false, css:false, js:false, final:false },
+  lastSaved: null
+};
+
+/* ---------- App state ---------- */
+let state = loadState();
+
+/* ---------- DOM refs ---------- */
+const htmlArea = document.getElementById('htmlArea');
+const cssArea = document.getElementById('cssArea');
+const jsArea = document.getElementById('jsArea');
+const outputHtml = document.getElementById('outputHtml');
+const outputCss = document.getElementById('outputCss');
+const outputJs = document.getElementById('outputJs');
+const logEl = document.getElementById('log');
+const progressBar = document.getElementById('progressBar');
+const saveBadge = document.getElementById('saveBadge');
+const autoSaveStatus = document.getElementById('autoSaveStatus');
+
+/* ---------- Initialize UI ---------- */
+function init(){
+  htmlArea.value = state.html;
+  cssArea.value = state.css;
+  jsArea.value = state.js;
+  updateBadges();
+  updateProgress();
+  writeLog('Estado cargado desde almacenamiento local.');
+  autoSaveStatus.textContent = 'Activo';
+  // auto-save every 4s
+  setInterval(autoSave, 4000);
+}
+init();
+
+/* ---------- Save/load functions ---------- */
+function saveState(){
+  state.html = htmlArea.value;
+  state.css = cssArea.value;
+  state.js = jsArea.value;
+  state.lastSaved = new Date().toISOString();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  playTone('ok');
+  saveBadge.textContent = 'Progreso: ' + Math.round(getProgressPercentage()) + '%';
+  writeLog('Progreso guardado — ' + new Date().toLocaleTimeString());
+}
+
+function loadState(){
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return JSON.parse(JSON.stringify(defaultState));
+    return JSON.parse(raw);
+  } catch(e){
+    console.error(e);
+    return JSON.parse(JSON.stringify(defaultState));
+  }
+}
+
+function autoSave(){
+  saveState();
+  autoSaveStatus.textContent = 'Guardado ' + new Date().toLocaleTimeString();
+  setTimeout(()=> autoSaveStatus.textContent = 'Activo', 1200);
+}
+
+/* ---------- UI helpers ---------- */
+function run(frameId){
+  const code = htmlArea.value;
+  const frame = document.getElementById(frameId);
+  frame.srcdoc = code;
+  writeLog('HTML ejecutado.');
+  playTone('click');
+}
+
+function applyCSS(){
+  const css = cssArea.value;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body><h1>¡Estilo aplicado!</h1><p>Editar CSS cambia esto.</p></body></html>`;
+  outputCss.srcdoc = html;
+  writeLog('CSS aplicado.');
+  playTone('click');
+}
+
+function runJS(){
+  const js = jsArea.value;
+  const html = `<!doctype html><html><head><meta charset="utf-8"></head><body><button onclick="saludar()">Haz clic</button><script>${js}<\/script></body></html>`;
+  outputJs.srcdoc = html;
+  writeLog('JS ejecutado.');
+  playTone('click');
+}
+
+/* ---------- 🆕 Combinar y exportar (ahora descarga index.html) ---------- */
+function combineAndRun(){
+  const htmlDoc = `<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <title>Portal - Laboratorio</title>
+    <style>${cssArea.value}</style>
+  </head>
+  <body>
+    ${extractBody(htmlArea.value)}
+    <script>${jsArea.value}<\/script>
+  </body>
+</html>`;
+
+  // mostrar vista previa
+  outputHtml.srcdoc = htmlDoc;
+  writeLog('Portal combinado y ejecutado.');
+
+  // generar archivo descargable index.html
+  downloadFile('index.html', htmlDoc);
+
+  playTone('ok');
+}
+
+// función auxiliar para descargar un archivo
+function downloadFile(filename, content){
+  const blob = new Blob([content], { type: 'text/html' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  writeLog(`Archivo "${filename}" generado para descarga.`);
+}
+
+/* ---------- Utilities ---------- */
+function extractBody(htmlText){
+  // simple extraction: try to find <body>...</body>, else return full html
+  const lower = htmlText.toLowerCase();
+  const bOpen = lower.indexOf('<body');
+  if(bOpen !== -1){
+    const start = lower.indexOf('>', bOpen)+1;
+    const end = lower.indexOf('</body>');
+    if(end !== -1) return htmlText.substring(start, end);
+  }
+  // fallback: return original
+  return htmlText;
+}
+
+function clearArea(id){
+  if(id==='htmlArea') htmlArea.value = '';
+  if(id==='cssArea') cssArea.value = '';
+  if(id==='jsArea') jsArea.value = '';
+  writeLog('Área ' + id + ' limpiada.');
+  playTone('error');
+}
+
+function markDone(key){
+  state.done[key] = true;
+  saveState();
+  updateBadges();
+  updateProgress();
+  writeLog('Misión marcada como completada: ' + key);
+  playTone('ok');
+}
+
+function updateBadges(){
+  // asegúrate de que exista el elemento achievementIntro
+  const ach = document.getElementById('achievementIntro');
+  if(ach) ach.textContent = state.done.intro ? '✔️ Intro' : '— Intro';
+  // sidebar missions visually
+  document.querySelectorAll('.mission').forEach(m=>{
+    const id = m.dataset.id;
+    if(state.done[id]) m.classList.add('active'); else m.classList.remove('active');
+  });
+}
+
+function getProgressPercentage(){
+  const keys = ['intro','html','css','js','final'];
+  const doneCount = keys.reduce((acc,k)=> acc + (state.done[k] ? 1:0), 0);
+  return (doneCount / keys.length) * 100;
+}
+
+function updateProgress(){
+  const pct = getProgressPercentage();
+  const bar = document.getElementById('progressBar');
+  if(bar) bar.style.width = pct + '%';
+  saveBadge.textContent = 'Progreso: ' + Math.round(pct) + '%';
+}
+
+/* ---------- Missions navigation ---------- */
+function selectMission(id){
+  // highlight selection
+  document.querySelectorAll('.mission').forEach(x=> x.classList.toggle('active', x.dataset.id===id));
+  // show/hide cards and focus areas (simple behavior: scroll to main card)
+  writeLog('Misión seleccionada: ' + id);
+  // mark intro as seen when user enters mission
+  if(id==='intro') state.done.intro = true;
+  if(id==='final' && state.done.html && state.done.css && state.done.js) {
+    state.done.final = true;
+    writeLog('Portal listo para marcar como final.');
+  }
+  updateBadges(); updateProgress(); saveState();
+  // focus the top of the page for simpler UX on small screens
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ---------- Logging ---------- */
+function writeLog(message){
+  const time = new Date().toLocaleTimeString();
+  const line = `[${time}] ${message}`;
+  const p = document.createElement('div');
+  p.textContent = line;
+  logEl.prepend(p);
+}
+
+/* ---------- Export / Reset ---------- */
+function exportAll(){
+  const combined = {
+    html: htmlArea.value,
+    css: cssArea.value,
+    js: jsArea.value
+  };
+  const blob = new Blob([JSON.stringify(combined, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'codigo_laboratorio_backup.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+  writeLog('Código exportado (backup JSON).');
+  playTone('ok');
+}
+
+document.getElementById('btnReset').addEventListener('click', ()=> {
+  if(confirm('¿Reiniciar todo el progreso guardado en este equipo?')) {
+    localStorage.removeItem(STORAGE_KEY);
+    state = JSON.parse(JSON.stringify(defaultState));
+    htmlArea.value = state.html; cssArea.value = state.css; jsArea.value = state.js;
+    updateBadges(); updateProgress(); writeLog('Progreso reiniciado por el usuario.'); playTone('error');
+  }
+});
+document.getElementById('btnHelp').addEventListener('click', ()=> {
+  alert('Guía rápida:\n\n1) Escribe HTML y pulsa "Ejecutar HTML".\n2) Modifica CSS y pulsa "Aplicar CSS".\n3) Prueba JavaScript y pulsa "Ejecutar JS".\n4) Combina todo con "Combinar y ejecutar".\n\nEl progreso se guarda automáticamente en este navegador.');
+});
+
+/* ---------- Auto-save initial trigger ---------- */
+function loadAndRunInitial(){
+  run('outputHtml'); applyCSS(); runJS();
+}
+loadAndRunInitial();
+
+/* ---------- Make sure state reflects initial saved done flags ---------- */
+updateBadges(); updateProgress();
+
+/* ---------- Save periodically on unload too ---------- */
+window.addEventListener('beforeunload', ()=> {
+  try { saveState(); } catch(e){}
+});
+
+/* Expose some helpers to console (for debugging offline) */
+window.lab = { saveState, loadState, playTone, combineAndRun, markDone };
+</script>
+</body>
+</html>
